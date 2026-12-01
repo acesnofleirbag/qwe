@@ -111,7 +111,7 @@ func NewBufferFromPath(path string) *Buffer {
 	buf.lines = i
 
 	if err := scan.Err(); err != nil {
-		panic("[ERROR] buffer.NewBufferFromPath: cannot scan file")
+		internal.Log("[ERROR] buffer.NewBufferFromPath: cannot scan file")
 	}
 
 	return buf
@@ -123,6 +123,10 @@ func (self *Buffer) IsEmpty() bool {
 
 func (self *Buffer) IsDirty() bool {
 	return self.dirty
+}
+
+func (self *Buffer) MarkDirty() {
+	self.dirty = true
 }
 
 func (self *Buffer) GetLines() int64 {
@@ -188,7 +192,7 @@ func (self *Buffer) AddNewline() {
 
 func (self *Buffer) InsertRune(ch rune) {
 	self.curline.data = append(self.curline.data, ch)
-	self.dirty = true
+	self.MarkDirty()
 }
 
 // In case where forward is true compute a Delete key otherwise compute a
@@ -202,10 +206,12 @@ func (self *Buffer) DeleteRune(forward bool) {
 		su := line.data[x:]
 
 		line.data = append(pre, su...)
+		self.MarkDirty()
 	} else if forward && x < int64(len(line.data)) {
 		pre := line.data[:x]
 		su := line.data[x+1:]
 
 		line.data = append(pre, su...)
+		self.MarkDirty()
 	}
 }

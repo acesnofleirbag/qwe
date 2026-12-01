@@ -38,15 +38,16 @@ type View interface {
 }
 
 type Editor struct {
-	config   map[string]any
-	mode     Mode
-	cmdline  []rune
-	buffer   *text.Buffer
-	finder   *Finder
-	timeline *text.Timeline
-	filetree *filetree.FileTree
-	view     View
-	exit     bool
+	config     map[string]any
+	mode       Mode
+	cmdline    []rune
+	statusline []rune
+	buffer     *text.Buffer
+	finder     *Finder
+	timeline   *text.Timeline
+	filetree   *filetree.FileTree
+	view       View
+	exit       bool
 }
 
 // Global editor state
@@ -86,6 +87,14 @@ func (self *Editor) GetMode() Mode {
 
 func (self *Editor) GetCmdline() []rune {
 	return self.cmdline
+}
+
+func (self *Editor) GetStatusline() []rune {
+	return self.statusline
+}
+
+func (self *Editor) HaveStatus() bool {
+	return len(self.statusline) > 0
 }
 
 func (self *Editor) GetBuffer() *text.Buffer {
@@ -219,6 +228,7 @@ func (self *Editor) computeInsertMode(event *tcell.EventKey) {
 		cursor := self.GetCursor()
 		cursor.From(0, cursor.GetY()+1)
 		self.addNewline()
+		self.buffer.MarkDirty()
 	case tcell.KeyBackspace, tcell.KeyBackspace2:
 		self.rmChar("backward")
 		self.mvCursor(Movement__Left)
@@ -271,11 +281,18 @@ func (self *Editor) computeGotoMode(event *tcell.EventKey) {
 func (self *Editor) computeCommandMode(event *tcell.EventKey) {
 	switch event.Key() {
 	case tcell.KeyEscape:
+		self.clearCmdline()
 		self.setMode(Mode__Normal)
 	case tcell.KeyEnter:
 		self.exeCmd()
 	case tcell.KeyBackspace, tcell.KeyBackspace2:
-		self.cmdline = self.cmdline[:len(self.cmdline)-1]
+		// Erasing the ':' prefix leaves the command mode
+		if len(self.cmdline) <= 1 {
+			self.clearCmdline()
+			self.setMode(Mode__Normal)
+		} else {
+			self.cmdline = self.cmdline[:len(self.cmdline)-1]
+		}
 	case tcell.KeyRune:
 		ch := event.Rune()
 		self.cmdline = append(self.cmdline, ch)
@@ -400,21 +417,31 @@ func (self *Editor) ComputeNumLineOffset() int64 {
 	return x + 1
 }
 
+func (self *Editor) clearCmdline() {
+	// GC: optimization to not realloc the array
+	clear(self.cmdline)
+	self.cmdline = self.cmdline[:0]
+}
+
+func (self *Editor) ClearStatusline() {
+	// GC: optimization to not realloc the array
+	clear(self.statusline)
+	self.statusline = self.statusline[:0]
+}
+
 func (self *Editor) exeCmd() {
 	cmd := string(self.cmdline[1:])
 
 	if strings.Compare("q", cmd) == 0 || strings.Compare("Q", cmd) == 0 {
 		if self.buffer.IsDirty() {
-			// TODO: show a warning
+			self.statusline = append(self.statusline, []rune("This buffer is dirty, type 'q!' to force quit")...)
+		} else {
+			self.exit = true
 		}
-
-		self.exit = true
 	} else if strings.Compare("q!", cmd) == 0 || strings.Compare("Q!", cmd) == 0 {
 		self.exit = true
 	}
 
-	// GC: optimization to not realloc the array
-	clear(self.cmdline)
-	self.cmdline = self.cmdline[:0]
+	self.clearCmdline()
 	self.setMode(Mode__Normal)
 }

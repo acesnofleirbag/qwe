@@ -170,9 +170,13 @@ func (self *TUI) rehydrateStatusline() {
 		}
 	}
 
-	// render gap
-	for col := range gap {
-		S.SetContent(col+len(mode), y_max-1, ' ', nil, tcell.StyleDefault)
+	if EDITOR.HaveStatus() {
+		for col, ch := range EDITOR.GetStatusline() {
+			modeGap := len(mode) + 1
+			S.SetContent(col+modeGap, y_max-1, ch, nil, tcell.StyleDefault)
+		}
+
+		EDITOR.ClearStatusline()
 	}
 
 	// render cursor info
