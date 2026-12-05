@@ -5,6 +5,7 @@ package ui
 import (
 	"fmt"
 	"qwe/internal/editor"
+	"qwe/internal/text"
 	"strings"
 
 	"github.com/gdamore/tcell/v2"
@@ -53,6 +54,29 @@ func (self *TUI) drawText(S tcell.Screen, x int, y int, text string, style tcell
 	}
 }
 
+func (self *TUI) drawLine(line *text.Line) {
+	S := self.screen
+
+	cursor := EDITOR.GetCursor()
+
+	_, y_max := S.Size()
+	height := int64(y_max - 1) // keep the status line free
+
+	cursor.ComputeScrollOffset(height)
+	off := cursor.GetOffsetY()
+
+	row := line.GetNum() - off
+	fileTreeWidth := EDITOR.GetFileTreeWidth()
+
+	if row < 0 || row >= height {
+		return
+	}
+
+	numpad := int(EDITOR.ComputeNumLineOffset()) - 1
+	render := fmt.Sprintf("%*d %s", numpad, line.GetNum()+1, string(line.GetData()))
+	self.drawText(S, fileTreeWidth, int(row), render, tcell.StyleDefault)
+}
+
 func (self *TUI) rehydrateFileTree() {
 	tree := EDITOR.GetFileTree()
 
@@ -62,7 +86,7 @@ func (self *TUI) rehydrateFileTree() {
 
 	S := self.screen
 	_, y_max := S.Size()
-	height := y_max - 1 // NOTE: keep the status line free
+	height := y_max - 1 // keep the status line free
 
 	tree.ComputeScrollOffset(height)
 
@@ -121,28 +145,24 @@ func (self *TUI) rehydrateEditor() {
 	S := self.screen
 
 	cursor := EDITOR.GetCursor()
-	fileTreeWidth := EDITOR.GetFileTreeWidth()
+
+	_, y_max := S.Size()
+	height := int64(y_max - 1) // keep the status line free
+
+	cursor.ComputeScrollOffset(height)
+	off := cursor.GetOffsetY()
 
 	if buf := EDITOR.GetBuffer(); !buf.IsEmpty() {
 		line := buf.GetCurLine()
 
-		// render current line
-		render := fmt.Sprintf("%v %v", line.GetNum()+1, string(line.GetData()))
+		self.drawLine(line)
 
-		self.drawText(S, fileTreeWidth, int(line.GetNum()), render, tcell.StyleDefault)
-
-		// render prev lines visible on render area
-		for prev := line.GetPrev(); prev != nil && line.GetNum() >= cursor.GetOffsetY(); prev = prev.GetPrev() {
-			render := fmt.Sprintf("%v %v", prev.GetNum()+1, string(prev.GetData()))
-
-			self.drawText(S, fileTreeWidth, int(prev.GetNum()), render, tcell.StyleDefault)
+		for prev := line.GetPrev(); prev != nil && prev.GetNum() >= off; prev = prev.GetPrev() {
+			self.drawLine(prev)
 		}
 
-		// render next lines visible on render area
-		for next := line.GetNext(); next != nil && line.GetNum() <= cursor.GetY()+cursor.GetOffsetY(); next = next.GetNext() {
-			render := fmt.Sprintf("%v %v", next.GetNum()+1, string(next.GetData()))
-
-			self.drawText(S, fileTreeWidth, int(next.GetNum()), render, tcell.StyleDefault)
+		for next := line.GetNext(); next != nil && next.GetNum() < off+height; next = next.GetNext() {
+			self.drawLine(next)
 		}
 	}
 }
