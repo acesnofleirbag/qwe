@@ -42,8 +42,8 @@ func (self *Cursor) GetOffsetY() int64 {
 	return self.offset.y
 }
 
-func (self *Cursor) ComputeScrollOffset(height int64) {
-	if height <= 0 {
+func (self *Cursor) ComputeScrollOffset(x_max int64, y_max int64) {
+	if y_max <= 0 {
 		return
 	}
 
@@ -51,8 +51,8 @@ func (self *Cursor) ComputeScrollOffset(height int64) {
 		self.offset.y = self.y
 	}
 
-	if self.y >= self.offset.y+height {
-		self.offset.y = self.y - height + 1
+	if self.y >= self.offset.y+y_max {
+		self.offset.y = self.y - y_max + 1
 	}
 }
 

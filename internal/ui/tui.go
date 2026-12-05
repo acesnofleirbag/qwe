@@ -5,14 +5,12 @@ package ui
 import (
 	"fmt"
 	"qwe/internal"
-	"qwe/internal/editor"
+	"qwe/internal/core"
 	"qwe/internal/text"
 	"strings"
 
 	"github.com/gdamore/tcell/v2"
 )
-
-var EDITOR = editor.EDITOR
 
 type TUI struct {
 	screen tcell.Screen
@@ -46,41 +44,38 @@ func (self *TUI) GetScreen() tcell.Screen {
 	return self.screen
 }
 
-func (self *TUI) drawText(S tcell.Screen, x int, y int, text string, style tcell.Style) {
-	for col, ch := range text {
-		S.SetContent(x+col, y, ch, nil, style)
-	}
-}
-
 func (self *TUI) drawLine(line *text.Line) {
 	S := self.screen
 
-	cursor := EDITOR.GetCursor()
+	cursor := core.EDITOR.GetCursor()
 
 	_, y_max := S.Size()
 	height := int64(y_max - 1) // keep the status line free
 
-	cursor.ComputeScrollOffset(height)
+	cursor.ComputeScrollOffset(0, height)
 	off := cursor.GetOffsetY()
 
-	linenum := line.GetNum() - off
-	fileTreeWidth := EDITOR.GetFileTreeWidth()
+	linePos := line.GetNum() - off
+	fileTreeWidth := core.EDITOR.GetFileTreeWidth()
 
-	numpad := int(EDITOR.ComputeNumLineOffset()) - 1
-	num := line.GetNum() + 1
+	numpad := int(core.EDITOR.ComputeNumLineOffset()) - 1
+	linenum := line.GetNum() + 1
 
 	if internal.CONFIG["lineMode"] == internal.LineMode__Relative {
 		if distance := line.GetNum() - cursor.GetY(); distance != 0 {
-			num = max(distance, -distance)
+			linenum = max(distance, -distance)
 		}
 	}
 
-	data := fmt.Sprintf("%*d %s", numpad, num, string(line.GetData()))
-	self.drawText(S, fileTreeWidth, int(linenum), data, tcell.StyleDefault)
+	data := fmt.Sprintf("%*d %s", numpad, linenum, string(line.GetData()))
+
+	for col, ch := range data {
+		S.SetContent(fileTreeWidth+col, int(linePos), ch, nil, tcell.StyleDefault)
+	}
 }
 
 func (self *TUI) rehydrateFileTree() {
-	tree := EDITOR.GetFileTree()
+	tree := core.EDITOR.GetFileTree()
 
 	if tree == nil || !tree.IsShown() {
 		return
@@ -92,7 +87,7 @@ func (self *TUI) rehydrateFileTree() {
 
 	tree.ComputeScrollOffset(height)
 
-	focused := EDITOR.GetMode() == editor.Mode__Tree
+	focused := core.EDITOR.GetMode() == core.Mode__Tree
 	border := tcell.StyleDefault.Foreground(tcell.ColorGray)
 
 	for line := range height {
@@ -138,7 +133,10 @@ func (self *TUI) rehydrateFileTree() {
 			runes = append(runes, ' ')
 		}
 
-		self.drawText(S, 0, line, string(runes), style)
+		for col, ch := range string(runes) {
+			S.SetContent(col, line, ch, nil, style)
+		}
+
 		S.SetContent(width, line, '|', nil, border)
 	}
 }
@@ -146,15 +144,15 @@ func (self *TUI) rehydrateFileTree() {
 func (self *TUI) rehydrateEditor() {
 	S := self.screen
 
-	cursor := EDITOR.GetCursor()
+	cursor := core.EDITOR.GetCursor()
 
 	_, y_max := S.Size()
 	height := int64(y_max - 1) // keep the status line free
 
-	cursor.ComputeScrollOffset(height)
+	cursor.ComputeScrollOffset(0, height)
 	off := cursor.GetOffsetY()
 
-	if buf := EDITOR.GetBuffer(); !buf.IsEmpty() {
+	if buf := core.EDITOR.GetBuffer(); !buf.IsEmpty() {
 		line := buf.GetCurLine()
 
 		self.drawLine(line)
@@ -173,16 +171,16 @@ func (self *TUI) rehydrateStatusline() {
 	S := self.screen
 
 	x_max, y_max := S.Size()
-	cursor := EDITOR.GetCursor()
+	cursor := core.EDITOR.GetCursor()
 
-	mode := fmt.Sprintf("[%v]", EDITOR.GetModeAsStr())
+	mode := fmt.Sprintf("[%v]", core.EDITOR.GetModeAsStr())
 	icursor := fmt.Sprintf("%v:%v", cursor.GetX(), cursor.GetY())
 
 	gap := x_max - len(mode) - len(icursor)
 
-	if EDITOR.GetMode() == editor.Mode__Command {
+	if core.EDITOR.GetMode() == core.Mode__Command {
 		// render cmdline
-		for col, ch := range EDITOR.GetCmdline() {
+		for col, ch := range core.EDITOR.GetCmdline() {
 			S.SetContent(col, y_max-1, ch, nil, tcell.StyleDefault)
 		}
 	} else {
@@ -192,13 +190,13 @@ func (self *TUI) rehydrateStatusline() {
 		}
 	}
 
-	if EDITOR.HaveStatus() {
-		for col, ch := range EDITOR.GetStatusline() {
+	if core.EDITOR.HaveStatus() {
+		for col, ch := range core.EDITOR.GetStatusline() {
 			modeGap := len(mode) + 1
 			S.SetContent(col+modeGap, y_max-1, ch, nil, tcell.StyleDefault)
 		}
 
-		EDITOR.ClearStatusline()
+		core.EDITOR.ClearStatusline()
 	}
 
 	// render cursor info
@@ -210,14 +208,14 @@ func (self *TUI) rehydrateStatusline() {
 func (self *TUI) rehydrateCursor() {
 	S := self.screen
 
-	if EDITOR.GetMode() == editor.Mode__Tree {
+	if core.EDITOR.GetMode() == core.Mode__Tree {
 		S.HideCursor()
 		return
 	}
 
-	nlineOff := EDITOR.ComputeNumLineOffset()
-	cursor := EDITOR.GetCursor()
-	fileTreeWidth := EDITOR.GetFileTreeWidth()
+	nlineOff := core.EDITOR.ComputeNumLineOffset()
+	cursor := core.EDITOR.GetCursor()
+	fileTreeWidth := core.EDITOR.GetFileTreeWidth()
 
 	S.ShowCursor(fileTreeWidth+int(cursor.GetX()-cursor.GetOffsetX())+int(nlineOff), int(cursor.GetY()-cursor.GetOffsetY()))
 }

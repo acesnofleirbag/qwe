@@ -5,11 +5,9 @@ package main
 import (
 	"fmt"
 	"os"
-	"qwe/internal/editor"
+	"qwe/internal/core"
 	"qwe/internal/ui"
 )
-
-var EDITOR = editor.EDITOR
 
 func usage() {
 	fmt.Print(`The Quickware Editor: 
@@ -29,7 +27,7 @@ func evalArgs(args []string) {
 			fmt.Println("The Quickware Editor 1.0.0")
 			os.Exit(0)
 		default:
-			EDITOR.OpenPath(args[i])
+			core.EDITOR.OpenPath(args[i])
 		}
 	}
 }
@@ -37,6 +35,6 @@ func evalArgs(args []string) {
 func main() {
 	evalArgs(os.Args)
 	tui := ui.NewScreen()
-	EDITOR.AttachView(tui)
-	EDITOR.Run()
+	core.EDITOR.AttachView(tui)
+	core.EDITOR.Run()
 }

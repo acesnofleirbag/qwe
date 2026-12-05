@@ -1,6 +1,6 @@
 // Copyright (c) The Quickware Editor, 2026
 
-package editor
+package core
 
 const (
 	FindMode__Forward = iota
