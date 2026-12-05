@@ -8,9 +8,15 @@ vars:
   BIN: qwe
 
 tasks:
+  fmt:
+    desc: format the code
+    cmds:
+      - go fmt ./...
+    silent: true
   build:
     desc: build the editor
     cmds:
+      - task: fmt
       - go build -o build/{{.BIN}}
     silent: true
   run:
@@ -19,9 +25,4 @@ tasks:
       - task: fmt
       - task: build
       - ./build/{{.BIN}}
-    silent: true
-  fmt:
-    desc: format the code
-    cmds:
-      - go fmt ./...
     silent: true
