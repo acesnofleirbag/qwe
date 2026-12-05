@@ -440,6 +440,8 @@ func (self *Editor) exeCmd() {
 		}
 	} else if strings.Compare("q!", cmd) == 0 || strings.Compare("Q!", cmd) == 0 {
 		self.exit = true
+	} else {
+		self.statusline = append(self.statusline, []rune("Command not implemented")...)
 	}
 
 	self.clearCmdline()

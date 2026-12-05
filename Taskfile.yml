@@ -16,6 +16,8 @@ tasks:
   run:
     desc: exec the editor
     cmds:
+      - task: fmt
+      - task: build
       - ./build/{{.BIN}}
     silent: true
   fmt:
