@@ -286,7 +286,6 @@ func (self *Editor) computeCommandMode(event *tcell.EventKey) {
 	case tcell.KeyEnter:
 		self.exeCmd()
 	case tcell.KeyBackspace, tcell.KeyBackspace2:
-		// Erasing the ':' prefix leaves the command mode
 		if len(self.cmdline) <= 1 {
 			self.clearCmdline()
 			self.setMode(Mode__Normal)
