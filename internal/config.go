@@ -12,6 +12,6 @@ const (
 // Sorted in alpha numerical mode
 var CONFIG = map[string]any{
 	"fileTreeIgnore": []string{".git"},
-	"lineMode":       LineMode__Normal,
+	"lineMode":       LineMode__Relative,
 	"logfile":        "qwe.logfile",
 }

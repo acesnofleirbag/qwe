@@ -4,6 +4,7 @@ package ui
 
 import (
 	"fmt"
+	"qwe/internal"
 	"qwe/internal/editor"
 	"qwe/internal/text"
 	"strings"
@@ -46,11 +47,8 @@ func (self *TUI) GetScreen() tcell.Screen {
 }
 
 func (self *TUI) drawText(S tcell.Screen, x int, y int, text string, style tcell.Style) {
-	col := 0
-
-	for _, ch := range text {
+	for col, ch := range text {
 		S.SetContent(x+col, y, ch, nil, style)
-		col++
 	}
 }
 
@@ -65,16 +63,20 @@ func (self *TUI) drawLine(line *text.Line) {
 	cursor.ComputeScrollOffset(height)
 	off := cursor.GetOffsetY()
 
-	row := line.GetNum() - off
+	linenum := line.GetNum() - off
 	fileTreeWidth := EDITOR.GetFileTreeWidth()
 
-	if row < 0 || row >= height {
-		return
+	numpad := int(EDITOR.ComputeNumLineOffset()) - 1
+	num := line.GetNum() + 1
+
+	if internal.CONFIG["lineMode"] == internal.LineMode__Relative {
+		if distance := line.GetNum() - cursor.GetY(); distance != 0 {
+			num = max(distance, -distance)
+		}
 	}
 
-	numpad := int(EDITOR.ComputeNumLineOffset()) - 1
-	render := fmt.Sprintf("%*d %s", numpad, line.GetNum()+1, string(line.GetData()))
-	self.drawText(S, fileTreeWidth, int(row), render, tcell.StyleDefault)
+	data := fmt.Sprintf("%*d %s", numpad, num, string(line.GetData()))
+	self.drawText(S, fileTreeWidth, int(linenum), data, tcell.StyleDefault)
 }
 
 func (self *TUI) rehydrateFileTree() {
