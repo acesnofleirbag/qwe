@@ -1,0 +1,25 @@
+# Copyright (c) The Quickware Editor, 2026
+
+# yaml-language-server: $schema=https://taskfile.dev/schema.json
+
+version: '3'
+
+vars:
+  BIN: qwe
+
+tasks:
+  build:
+    desc: build the editor
+    cmds:
+      - go build -o build/{{.BIN}}
+    silent: true
+  run:
+    desc: exec the editor
+    cmds:
+      - ./build/{{.BIN}}
+    silent: true
+  fmt:
+    desc: format the code
+    cmds:
+      - go fmt ./...
+    silent: true
