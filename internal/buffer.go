@@ -1,44 +1,11 @@
 // Copyright (c) The Quickware Editor, 2026
 
-package text
+package internal
 
 import (
 	"bufio"
 	"os"
-	"qwe/internal"
 )
-
-type Line struct {
-	num  int64
-	data []rune
-	prev *Line
-	next *Line
-}
-
-func NewLine(numline int64) Line {
-	return Line{
-		num:  numline,
-		data: make([]rune, 0),
-		prev: nil,
-		next: nil,
-	}
-}
-
-func (self *Line) GetNum() int64 {
-	return self.num
-}
-
-func (self *Line) GetData() []rune {
-	return self.data
-}
-
-func (self *Line) GetPrev() *Line {
-	return self.prev
-}
-
-func (self *Line) GetNext() *Line {
-	return self.next
-}
 
 type Buffer struct {
 	dirty    bool
@@ -81,7 +48,7 @@ func NewBufferFromPath(path string) *Buffer {
 
 	f, err := os.Open(path)
 	if err != nil {
-		internal.Log("[ERROR] buffer.NewBufferFromPath: cannot open path")
+		Log("[ERROR] buffer.NewBufferFromPath: cannot open path")
 	}
 
 	defer f.Close()
@@ -111,7 +78,7 @@ func NewBufferFromPath(path string) *Buffer {
 	buf.lines = i
 
 	if err := scan.Err(); err != nil {
-		internal.Log("[ERROR] buffer.NewBufferFromPath: cannot scan file")
+		Log("[ERROR] buffer.NewBufferFromPath: cannot scan file")
 	}
 
 	return buf
@@ -169,7 +136,9 @@ func (self *Buffer) GotoTailLine() {
 	self.curline = self.tailline
 }
 
-func (self *Buffer) AddNewline() {
+// @@@
+func (self *Buffer) AddNewline(mode ActionMode) {
+	self.cursor.From(0, self.cursor.GetY()+1)
 	line := NewLine(self.cursor.y)
 
 	if self.cursor.y == 0 {
@@ -197,17 +166,17 @@ func (self *Buffer) InsertRune(ch rune) {
 
 // In case where forward is true compute a Delete key otherwise compute a
 // Backspace key
-func (self *Buffer) DeleteRune(forward bool) {
+func (self *Buffer) DeleteRune(mode ActionMode) {
 	line := self.curline
 	x := self.cursor.x
 
-	if !forward && x > 0 {
+	if !(mode == ActionMode__Forward) && x > 0 {
 		pre := line.data[:x-1]
 		su := line.data[x:]
 
 		line.data = append(pre, su...)
 		self.MarkDirty()
-	} else if forward && x < int64(len(line.data)) {
+	} else if mode == ActionMode__Forward && x < int64(len(line.data)) {
 		pre := line.data[:x]
 		su := line.data[x+1:]
 

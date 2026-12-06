@@ -1,6 +1,6 @@
 // Copyright (c) The Quickware Editor, 2026
 
-package core
+package internal
 
 func (self *Editor) GotoStartLine() {
 	cursor := self.GetCursor()

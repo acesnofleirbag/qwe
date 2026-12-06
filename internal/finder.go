@@ -1,11 +1,6 @@
 // Copyright (c) The Quickware Editor, 2026
 
-package core
-
-const (
-	FindMode__Forward = iota
-	FindMode__Backward
-)
+package internal
 
 type Finder struct {
 	mode  int
@@ -14,7 +9,7 @@ type Finder struct {
 
 func NewFinder() *Finder {
 	finder := &Finder{
-		mode:  FindMode__Forward,
+		mode:  ActionMode__Forward,
 		query: "",
 	}
 

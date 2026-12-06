@@ -2,15 +2,9 @@
 
 package internal
 
-type LineMode int
-
-const (
-	LineMode__Normal = iota
-	LineMode__Relative
-)
-
 var CONFIG = map[string]any{
 	"fileTreeIgnore": []string{".git"},
-	"lineMode":       LineMode__Normal,
-	"logfile":        "qwe.logfile",
+	// lineMode = relative | normal
+	"lineMode": "relative",
+	"logfile":  "qwe.logfile",
 }

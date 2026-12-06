@@ -1,6 +1,6 @@
 // Copyright (c) The Quickware Editor, 2026
 
-package text
+package internal
 
 type Timeline struct {
 	data []string

@@ -5,8 +5,9 @@ package main
 import (
 	"fmt"
 	"os"
-	"qwe/internal/core"
-	"qwe/internal/ui"
+	"qwe/internal"
+
+	"github.com/gdamore/tcell/v2"
 )
 
 func usage() {
@@ -27,14 +28,37 @@ func evalArgs(args []string) {
 			fmt.Println("The Quickware Editor 1.0.0")
 			os.Exit(0)
 		default:
-			core.EDITOR.OpenPath(args[i])
+			internal.EDITOR.OpenPath(args[i])
 		}
 	}
 }
 
 func main() {
 	evalArgs(os.Args)
-	tui := ui.NewScreen()
-	core.EDITOR.AttachView(tui)
-	core.EDITOR.Run()
+
+	tui := internal.NewScreen()
+
+	S := tui.GetScreen()
+	defer S.Fini()
+
+	events := make(chan tcell.Event)
+
+	go func() {
+		for {
+			events <- S.PollEvent()
+		}
+	}()
+
+	for !internal.EDITOR.Finished() {
+		event := <-events
+
+		switch event := event.(type) {
+		case *tcell.EventResize:
+			S.Sync()
+		default:
+			internal.EDITOR.Compute(event)
+		}
+
+		tui.Rehydrate()
+	}
 }

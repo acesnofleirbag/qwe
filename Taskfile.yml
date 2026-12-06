@@ -6,6 +6,7 @@ version: '3'
 
 vars:
   BIN: qwe
+  INSTALL_PATH: /usr/local/bin
 
 tasks:
   fmt:
@@ -22,7 +23,12 @@ tasks:
   run:
     desc: exec the editor
     cmds:
-      - task: fmt
       - task: build
       - ./build/{{.BIN}}
+    silent: true
+  install:
+    desc: install quickware on system
+    cmds:
+      - task: build
+      - sudo cp ./build/{{.BIN}} {{.INSTALL_PATH}}
     silent: true

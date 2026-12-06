@@ -1,6 +1,6 @@
 // Copyright (c) The Quickware Editor, 2026
 
-package text
+package internal
 
 type Offset struct {
 	x int64
@@ -67,20 +67,28 @@ func (self *Cursor) From(x int64, y int64) {
 	self.y = y
 }
 
-func (self *Cursor) Up() {
+func (self *Cursor) Up(lineSize int64) {
 	if self.y > 0 {
 		self.y -= 1
 	}
+
+	if lineSize < self.x {
+		self.x = lineSize
+	}
 }
 
-func (self *Cursor) Right(lineLen int64) {
-	if lineLen > self.x {
+func (self *Cursor) Right(lineSize int64) {
+	if lineSize > self.x {
 		self.x += 1
 	}
 }
 
-func (self *Cursor) Down() {
+func (self *Cursor) Down(lineSize int64) {
 	self.y += 1
+
+	if lineSize < self.x {
+		self.x = lineSize
+	}
 }
 
 func (self *Cursor) Left() {

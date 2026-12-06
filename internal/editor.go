@@ -1,15 +1,41 @@
 // Copyright (c) The Quickware Editor, 2026
 
-package core
+package internal
 
 import (
 	"os"
-	"qwe/internal"
-	"qwe/internal/filetree"
-	"qwe/internal/text"
 	"strings"
 
 	"github.com/gdamore/tcell/v2"
+)
+
+var EDITOR = &Editor{
+	config:   CONFIG,
+	mode:     Mode__Normal,
+	cmdline:  make([]rune, 0),
+	buffer:   NewBuffer(),
+	finder:   NewFinder(),
+	timeline: NewTimeline(),
+	exit:     false,
+}
+
+type Editor struct {
+	config     map[string]any
+	mode       Mode
+	cmdline    []rune
+	statusline []rune
+	buffer     *Buffer
+	finder     *Finder
+	timeline   *Timeline
+	filetree   *FileTree
+	exit       bool
+}
+
+type ActionMode int
+
+const (
+	ActionMode__Forward = iota
+	ActionMode__Backward
 )
 
 type Mode int
@@ -32,53 +58,8 @@ const (
 	Movement__Left
 )
 
-type View interface {
-	GetScreen() tcell.Screen
-	Rehydrate()
-}
-
-type Editor struct {
-	config     map[string]any
-	mode       Mode
-	cmdline    []rune
-	statusline []rune
-	buffer     *text.Buffer
-	finder     *Finder
-	timeline   *text.Timeline
-	filetree   *filetree.FileTree
-	view       View
-	exit       bool
-}
-
-// Global editor state
-var EDITOR = &Editor{
-	config:   internal.CONFIG,
-	mode:     Mode__Normal,
-	cmdline:  make([]rune, 0),
-	buffer:   text.NewBuffer(),
-	finder:   NewFinder(),
-	timeline: text.NewTimeline(),
-	exit:     false,
-}
-
-func (self *Editor) Run() {
-	S := self.view.GetScreen()
-	defer S.Fini()
-
-	events := make(chan tcell.Event)
-
-	go func() {
-		for {
-			events <- S.PollEvent()
-		}
-	}()
-
-	for !self.exit {
-		event := <-events
-
-		self.compute(event)
-		self.view.Rehydrate()
-	}
+func (self *Editor) Finished() bool {
+	return self.exit
 }
 
 func (self *Editor) GetMode() Mode {
@@ -97,30 +78,26 @@ func (self *Editor) HaveStatus() bool {
 	return len(self.statusline) > 0
 }
 
-func (self *Editor) GetBuffer() *text.Buffer {
+func (self *Editor) GetBuffer() *Buffer {
 	return self.buffer
 }
 
-func (self *Editor) GetFileTree() *filetree.FileTree {
+func (self *Editor) GetFileTree() *FileTree {
 	return self.filetree
-}
-
-func (self *Editor) AttachView(view View) {
-	self.view = view
 }
 
 func (self *Editor) OpenPath(fname string) {
 	info, err := os.Stat(fname)
 
 	if err != nil {
-		internal.Log("[ERROR] editor.OpenPath: cannot stat path")
+		Log("[ERROR] editor.OpenPath: cannot stat path")
 	}
 
 	if info.IsDir() {
-		self.filetree = filetree.NewFileTree(fname)
+		self.filetree = NewFileTree(fname)
 		self.toggleFileTree()
 	} else {
-		self.buffer = text.NewBufferFromPath(fname)
+		self.buffer = NewBufferFromPath(fname)
 	}
 }
 
@@ -134,7 +111,7 @@ func (self *Editor) GetFileTreeWidth() int {
 
 func (self *Editor) toggleFileTree() {
 	if self.filetree == nil {
-		self.filetree = filetree.NewFileTree(".")
+		self.filetree = NewFileTree(".")
 	}
 
 	self.filetree.SetShown(!self.filetree.IsShown())
@@ -158,7 +135,7 @@ func (self *Editor) ExpandNode() {
 		return
 	}
 
-	self.buffer = text.NewBufferFromPath(node.GetPath())
+	self.buffer = NewBufferFromPath(node.GetPath())
 	self.setMode(Mode__Normal)
 }
 
@@ -175,15 +152,15 @@ func (self *Editor) GetModeAsStr() string {
 	return modes[self.mode]
 }
 
-func (self *Editor) GetCursor() *text.Cursor {
+func (self *Editor) GetCursor() *Cursor {
 	return self.buffer.GetCursor()
 }
 
-func (self *Editor) GetCurline() *text.Line {
+func (self *Editor) GetCurline() *Line {
 	cursor := self.GetCursor()
 
 	if self.buffer.GetLines() <= cursor.GetY() {
-		self.addNewline()
+		self.addNewline(ActionMode__Forward)
 	}
 
 	return self.buffer.GetCurLine()
@@ -216,6 +193,12 @@ func (self *Editor) computeNormalMode(event *tcell.EventKey) {
 			self.GotoEndLine()
 		case '0':
 			self.GotoStartLine()
+		case 'o':
+			self.addNewline(ActionMode__Forward)
+			self.setMode(Mode__Insert)
+		case 'O':
+			self.addNewline(ActionMode__Backward)
+			self.setMode(Mode__Insert)
 		}
 	}
 }
@@ -225,15 +208,12 @@ func (self *Editor) computeInsertMode(event *tcell.EventKey) {
 	case tcell.KeyEscape:
 		self.setMode(Mode__Normal)
 	case tcell.KeyEnter:
-		cursor := self.GetCursor()
-		cursor.From(0, cursor.GetY()+1)
-		self.addNewline()
-		self.buffer.MarkDirty()
+		self.addNewline(ActionMode__Forward)
 	case tcell.KeyBackspace, tcell.KeyBackspace2:
-		self.rmChar("backward")
+		self.rmChar(ActionMode__Backward)
 		self.mvCursor(Movement__Left)
 	case tcell.KeyDelete:
-		self.rmChar("forward")
+		self.rmChar(ActionMode__Forward)
 	case tcell.KeyRune:
 		self.addChar(event.Rune())
 	}
@@ -333,12 +313,8 @@ func (self *Editor) computeTreeMode(event *tcell.EventKey) {
 	}
 }
 
-func (self *Editor) compute(event tcell.Event) {
-	S := self.view.GetScreen()
-
+func (self *Editor) Compute(event tcell.Event) {
 	switch event := event.(type) {
-	case *tcell.EventResize:
-		S.Sync()
 	case *tcell.EventMouse:
 		switch event.Buttons() {
 		case tcell.WheelUp:
@@ -370,14 +346,16 @@ func (self *Editor) mvCursor(move Movement) {
 	switch move {
 	case Movement__Up:
 		if self.buffer.GotoPrevLine() {
-			cursor.Up()
+			line := self.GetCurline()
+			cursor.Up(line.GetSize())
 		}
 	case Movement__Right:
 		line := self.GetCurline()
-		cursor.Right(int64(len(line.GetData())))
+		cursor.Right(line.GetSize())
 	case Movement__Down:
 		if self.buffer.GotoNextLine() {
-			cursor.Down()
+			line := self.GetCurline()
+			cursor.Down(line.GetSize())
 		}
 	case Movement__Left:
 		cursor.Left()
@@ -388,8 +366,9 @@ func (self *Editor) setMode(mode Mode) {
 	self.mode = mode
 }
 
-func (self *Editor) addNewline() {
-	self.buffer.AddNewline()
+func (self *Editor) addNewline(mode ActionMode) {
+	self.buffer.AddNewline(mode)
+	self.buffer.MarkDirty()
 }
 
 func (self *Editor) addChar(ch rune) {
@@ -398,9 +377,9 @@ func (self *Editor) addChar(ch rune) {
 	self.mvCursor(Movement__Right)
 }
 
-func (self *Editor) rmChar(mode string) {
+func (self *Editor) rmChar(mode ActionMode) {
 	self.GetCurline()
-	self.buffer.DeleteRune(mode == "forward")
+	self.buffer.DeleteRune(mode)
 }
 
 func (self *Editor) ComputeNumLineOffset() int64 {

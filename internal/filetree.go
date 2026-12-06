@@ -1,11 +1,10 @@
 // Copyright (c) The Quickware Editor, 2026
 
-package filetree
+package internal
 
 import (
 	"os"
 	"path/filepath"
-	"qwe/internal"
 	"slices"
 	"sort"
 )
@@ -40,7 +39,7 @@ func NewFileTree(path string) *FileTree {
 
 	info, err := os.Stat(path)
 	if err != nil {
-		internal.Log("[ERROR] filetree.NewFileTree: cannot stat path")
+		Log("[ERROR] filetree.NewFileTree: cannot stat path")
 	}
 
 	root := &FileNode{
@@ -115,12 +114,12 @@ func (self *FileNode) load() {
 	entries, err := os.ReadDir(self.path)
 
 	if err != nil {
-		internal.Log("[ERROR] filetree.load: cannot read dir")
+		Log("[ERROR] filetree.load: cannot read dir")
 		return
 	}
 
 	for _, entry := range entries {
-		if slices.Contains(internal.CONFIG["fileTreeIgnore"].([]string), entry.Name()) {
+		if slices.Contains(CONFIG["fileTreeIgnore"].([]string), entry.Name()) {
 			continue
 		}
 

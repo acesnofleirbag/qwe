@@ -1,20 +1,17 @@
 // Copyright (c) The Quickware Editor, 2026
 
-package ui
+package internal
 
 import (
 	"fmt"
-	"qwe/internal"
-	"qwe/internal/core"
-	"qwe/internal/text"
 	"strings"
 
 	"github.com/gdamore/tcell/v2"
 )
 
 type Area struct {
-	x int
-	y int
+	width  int
+	height int
 }
 
 type TUI struct {
@@ -49,20 +46,20 @@ func (self *TUI) GetScreen() tcell.Screen {
 	return self.screen
 }
 
-func (self *TUI) drawLine(line *text.Line, area *Area) {
+func (self *TUI) drawLine(line *Line, area *Area) {
 	S := self.screen
 
-	cursor := core.EDITOR.GetCursor()
-	cursor.ComputeScrollOffset(int64(area.x), int64(area.y))
+	cursor := EDITOR.GetCursor()
+	cursor.ComputeScrollOffset(int64(area.width), int64(area.height))
 	off_y := cursor.GetOffsetY()
 
 	line_y := line.GetNum() - off_y
 	linenum := line.GetNum() + 1
-	numpad := int(core.EDITOR.ComputeNumLineOffset()) - 1
+	numpad := int(EDITOR.ComputeNumLineOffset()) - 1
 
-	ftreeWidth := core.EDITOR.GetFileTreeWidth()
+	ftreeWidth := EDITOR.GetFileTreeWidth()
 
-	if internal.CONFIG["lineMode"] == internal.LineMode__Relative {
+	if CONFIG["lineMode"] == "relative" {
 		if dist := line.GetNum() - cursor.GetY(); dist != 0 {
 			linenum = max(dist, -dist)
 		}
@@ -76,7 +73,7 @@ func (self *TUI) drawLine(line *text.Line, area *Area) {
 }
 
 func (self *TUI) rehydrateFileTree() {
-	tree := core.EDITOR.GetFileTree()
+	tree := EDITOR.GetFileTree()
 
 	if tree == nil || !tree.IsShown() {
 		return
@@ -86,15 +83,15 @@ func (self *TUI) rehydrateFileTree() {
 	_, y_max := S.Size()
 
 	area := Area{
-		y: y_max - 1,
+		height: y_max - 1,
 	}
 
-	tree.ComputeScrollOffset(area.y)
+	tree.ComputeScrollOffset(area.height)
 
-	focused := core.EDITOR.GetMode() == core.Mode__Tree
+	focused := EDITOR.GetMode() == Mode__Tree
 	border := tcell.StyleDefault.Foreground(tcell.ColorGray)
 
-	for line := range area.y {
+	for line := range area.height {
 		idx := tree.GetScroll() + line
 
 		style := tcell.StyleDefault
@@ -149,15 +146,15 @@ func (self *TUI) rehydrateEditor() {
 	x_max, y_max := S.Size()
 
 	area := Area{
-		x: x_max,
-		y: y_max - 1,
+		width:  x_max,
+		height: y_max - 1,
 	}
 
-	cursor := core.EDITOR.GetCursor()
-	cursor.ComputeScrollOffset(int64(area.x), int64(area.y))
+	cursor := EDITOR.GetCursor()
+	cursor.ComputeScrollOffset(int64(area.width), int64(area.height))
 	off_y := cursor.GetOffsetY()
 
-	if buf := core.EDITOR.GetBuffer(); !buf.IsEmpty() {
+	if buf := EDITOR.GetBuffer(); !buf.IsEmpty() {
 		line := buf.GetCurLine()
 
 		self.drawLine(line, &area)
@@ -166,7 +163,7 @@ func (self *TUI) rehydrateEditor() {
 			self.drawLine(prev, &area)
 		}
 
-		for next := line.GetNext(); next != nil && next.GetNum() < off_y+int64(area.y); next = next.GetNext() {
+		for next := line.GetNext(); next != nil && next.GetNum() < off_y+int64(area.height); next = next.GetNext() {
 			self.drawLine(next, &area)
 		}
 	}
@@ -177,54 +174,54 @@ func (self *TUI) rehydrateStatusline() {
 	x_max, y_max := S.Size()
 
 	area := Area{
-		x: x_max,
-		y: y_max - 1,
+		width:  x_max,
+		height: y_max - 1,
 	}
 
-	cursor := core.EDITOR.GetCursor()
-	mode := fmt.Sprintf("[%v]", core.EDITOR.GetModeAsStr())
+	cursor := EDITOR.GetCursor()
+	mode := fmt.Sprintf("[%v]", EDITOR.GetModeAsStr())
 	curinfo := fmt.Sprintf("%v:%v", cursor.GetY()+1, cursor.GetX()+1)
-	gap := area.x - len(mode) - len(curinfo)
+	gap := area.width - len(mode) - len(curinfo)
 
-	if core.EDITOR.GetMode() == core.Mode__Command {
+	if EDITOR.GetMode() == Mode__Command {
 		// render cmdline
-		for col, ch := range core.EDITOR.GetCmdline() {
-			S.SetContent(col, area.y, ch, nil, tcell.StyleDefault)
+		for col, ch := range EDITOR.GetCmdline() {
+			S.SetContent(col, area.height, ch, nil, tcell.StyleDefault)
 		}
 	} else {
 		// render mode
 		for col, ch := range mode {
-			S.SetContent(col, area.y, ch, nil, tcell.StyleDefault)
+			S.SetContent(col, area.height, ch, nil, tcell.StyleDefault)
 		}
 	}
 
-	if core.EDITOR.HaveStatus() {
+	if EDITOR.HaveStatus() {
 		// render statusline
-		for col, ch := range core.EDITOR.GetStatusline() {
+		for col, ch := range EDITOR.GetStatusline() {
 			modeGap := len(mode) + 1
-			S.SetContent(col+modeGap, area.y, ch, nil, tcell.StyleDefault)
+			S.SetContent(col+modeGap, area.height, ch, nil, tcell.StyleDefault)
 		}
 
-		core.EDITOR.ClearStatusline()
+		EDITOR.ClearStatusline()
 	}
 
 	// render cursor info
 	for col, ch := range curinfo {
-		S.SetContent(col+len(mode)+gap, area.y, ch, nil, tcell.StyleDefault)
+		S.SetContent(col+len(mode)+gap, area.height, ch, nil, tcell.StyleDefault)
 	}
 }
 
 func (self *TUI) rehydrateCursor() {
 	S := self.screen
 
-	if core.EDITOR.GetMode() == core.Mode__Tree {
+	if EDITOR.GetMode() == Mode__Tree {
 		S.HideCursor()
 		return
 	}
 
-	cursor := core.EDITOR.GetCursor()
-	nlineOff := core.EDITOR.ComputeNumLineOffset()
-	fileTreeWidth := core.EDITOR.GetFileTreeWidth()
+	cursor := EDITOR.GetCursor()
+	nlineOff := EDITOR.ComputeNumLineOffset()
+	fileTreeWidth := EDITOR.GetFileTreeWidth()
 
 	S.ShowCursor(fileTreeWidth+int(cursor.GetX()-cursor.GetOffsetX())+int(nlineOff), int(cursor.GetY()-cursor.GetOffsetY()))
 }
